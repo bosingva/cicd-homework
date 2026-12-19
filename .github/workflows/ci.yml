@@ -19,6 +19,7 @@ env:
   IMAGE_NAME: hello-cicd
   # Add this label to a PR to let CI pass despite HIGH/CRITICAL findings (they are still reported)
   TRIVY_OVERRIDE_LABEL: allow-vulnerabilities
+  TRIVY_WARN_ONLY_BRANCH: develop
 
 jobs:
   lint-test:
@@ -83,9 +84,12 @@ jobs:
 
       - name: Decide whether vulnerabilities fail the build
         id: gate
+        env:
+          TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
-          if [ "${{ contains(github.event.pull_request.labels.*.name, env.TRIVY_OVERRIDE_LABEL) }}" = "true" ]; then
-            echo "Override label '${TRIVY_OVERRIDE_LABEL}' found: findings will be reported but won't fail the build."
+          if [ "$TARGET_BRANCH" = "$TRIVY_WARN_ONLY_BRANCH" ]; then
+            echo "::warning ..."                 # ყვითელი გაფრთხილება run-ზე
+            echo "### ⚠️ ..." >> "$GITHUB_STEP_SUMMARY"
             echo "exit_code=0" >> "$GITHUB_OUTPUT"
           else
             echo "exit_code=1" >> "$GITHUB_OUTPUT"

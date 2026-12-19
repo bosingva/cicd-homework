@@ -27,7 +27,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # Remove the system pip too, then create an unprivileged user with a fixed numeric UID
 # (a numeric UID lets Kubernetes verify runAsNonRoot).
-RUN python -m pip uninstall -y pip \
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y pip \
     && groupadd --system --gid 10001 appuser \
     && useradd --system --uid 10001 --gid appuser --no-create-home \
        --shell /usr/sbin/nologin appuser
