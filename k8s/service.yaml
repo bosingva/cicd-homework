@@ -12,5 +12,5 @@ spec:
   ports:
     - name: http
       port: 80
-      targetPort: http   # -> containerPort 8080 (named "http" in the Deployment)
+      targetPort: http
       protocol: TCP

@@ -3,7 +3,12 @@ name: CD
 on:
   push:
     branches: [main]
-  workflow_dispatch: {}   # lets you re-run CD manually from the Actions tab
+    paths:
+      - "app/**"
+      - "Dockerfile"
+      - "k8s/**"
+      - ".github/workflows/cd.yml"
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -82,30 +87,30 @@ jobs:
       - name: Install kubectl
         uses: azure/setup-kubectl@v4
 
-      # Even --dry-run=client asks an API server which resource types exist,
-      # so we start a throwaway local cluster (kind) inside the runner.
+
       - name: Create throwaway kind cluster
         uses: helm/kind-action@v1
         with:
           cluster_name: dry-run
 
-      # Changes only the runner's copy of the file - the repo still says :latest
-      - name: Set image to the version just pushed
+      # Changes only the runner's copy of kustomization.yaml - the repo still says latest
+      - name: Set image to the version just pushed (Kustomize)
         env:
           IMAGE: ${{ needs.build-push.outputs.image }}:${{ github.sha }}
+        working-directory: k8s
         run: |
-          yq -i '(.spec.template.spec.containers[] | select(.name == "app")).image = strenv(IMAGE)' k8s/deployment.yaml
-          grep -F "${IMAGE}" k8s/deployment.yaml
+          kustomize edit set image "ghcr.io/bosingva/cicd-homework=${IMAGE}"
+          kustomize build . | grep -F "${IMAGE}"
 
       - name: Dry-run (client) - validate manifests
-        run: kubectl apply --dry-run=client -f k8s/ -o yaml
+        run: kubectl apply --dry-run=client -k k8s/ -o yaml
 
       # Bonus: schema validation with kubeconform
       - name: Validate with kubeconform
+        shell: bash
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
-          ./kubeconform -strict -summary -output pretty k8s/
-
+          kustomize build k8s | ./kubeconform -strict -summary -output pretty
 
       - name: Set up Go
         uses: actions/setup-go@v6
@@ -117,8 +122,9 @@ jobs:
         run: go install github.com/arttor/helmify/cmd/helmify@v0.4.20
 
       - name: Generate Helm chart from k8s manifests
+        shell: bash
         run: |
-          "$(go env GOPATH)/bin/helmify" -f k8s helm/hello-cicd
+          kustomize build k8s | "$(go env GOPATH)/bin/helmify" helm/hello-cicd
           cat helm/hello-cicd/values.yaml
 
       - name: Lint and render the chart
@@ -154,7 +160,7 @@ jobs:
           tag_name: v0.1.${{ github.run_number }}
           name: Release v0.1.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          generate_release_notes: true   # notes built from merged PRs / commits
+          generate_release_notes: true
           body: |
             **Container image**
             - `${{ needs.build-push.outputs.image }}:${{ github.sha }}`
