@@ -94,9 +94,8 @@ jobs:
         env:
           IMAGE: ${{ needs.build-push.outputs.image }}:${{ github.sha }}
         run: |
-          kubectl set image --local -f k8s/deployment.yaml app="${IMAGE}" -o yaml
-          echo "Image set to: ${IMAGE}"
-          grep -n "image:" k8s/deployment.yaml
+          yq -i '(.spec.template.spec.containers[] | select(.name == "app")).image = strenv(IMAGE)' k8s/deployment.yaml
+          grep -F "${IMAGE}" k8s/deployment.yaml
 
       - name: Dry-run (client) - validate manifests
         run: kubectl apply --dry-run=client -f k8s/ -o yaml
@@ -106,6 +105,35 @@ jobs:
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
           ./kubeconform -strict -summary -output pretty k8s/
+
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Install helmify
+        run: go install github.com/arttor/helmify/cmd/helmify@v0.4.20
+
+      - name: Generate Helm chart from k8s manifests
+        run: |
+          "$(go env GOPATH)/bin/helmify" -f k8s helm/hello-cicd
+          cat helm/hello-cicd/values.yaml
+
+      - name: Lint and render the chart
+        run: |
+          helm lint helm/hello-cicd
+          helm template hello-cicd helm/hello-cicd > helm-rendered.yaml
+
+      - name: Dry-run (client) - generated chart
+        run: kubectl apply --dry-run=client -f helm-rendered.yaml -o yaml
+
+      - name: Upload the chart
+        uses: actions/upload-artifact@v4
+        with:
+          name: helm-chart
+          path: helm/hello-cicd/
 
   release:
     name: Create GitHub Release

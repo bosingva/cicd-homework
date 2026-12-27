@@ -32,7 +32,7 @@ spec:
       containers:
         - name: app
           # The CD pipeline swaps this tag for the exact git SHA it just pushed.
-          image: ghcr.io/YOUR_GITHUB_USER/YOUR_REPO_NAME:latest
+          image: ghcr.io/bosingva/cicd-homework:latest
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
