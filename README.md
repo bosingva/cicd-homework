@@ -94,14 +94,14 @@ Runs on every push and pull request to `develop` and `main`.
 
 ### CD (`.github/workflows/cd.yml`)
 
-Runs on push to `main`, or manually.
+Runs on push to `main` when `app/`, `k8s/`, `Dockerfile`, `.dockerignore` or `cd.yml` change, or manually.
 
 1. **Build and push** the image to `ghcr.io/bosingva/cicd-homework` with tags `latest` and the git SHA. Login uses the built-in `GITHUB_TOKEN`.
 2. **SBOM:** Syft generates a software bill of materials.
-3. **Set image:** `yq` puts the SHA tag into the runner's copy of `deployment.yaml`.
-4. **Dry-run:** `kubectl apply --dry-run=client` against the manifests. A temporary kind cluster provides the API server; nothing is deployed.
+3. **Set image:** `kustomize edit set image` puts the SHA tag into the runner's copy of `k8s/kustomization.yaml`.
+4. **Dry-run:** `kubectl apply --dry-run=client -k k8s/`. A temporary kind cluster provides the API server; nothing is deployed.
 5. **Schema check** with kubeconform.
-6. **Helm chart:** helmify generates a chart from the manifests, which is linted, dry-run and uploaded as an artifact.
+6. **Helm chart:** helmify generates a chart from the `kustomize build` output, which is linted, dry-run and uploaded as an artifact.
 7. **Release:** creates `v0.1.<run number>` with auto-generated notes and the SBOM.
 
 ## Security
@@ -118,7 +118,7 @@ Runs on push to `main`, or manually.
 - Versioning is based on the run number; `release-please` would give semantic versions.
 - Images are not signed (Cosign).
 - The Helm chart is generated on each run and is not published to a chart registry.
-- CD has no path filter, so documentation-only merges also publish a new image.
+- A commit that changes only documentation or tests gets no image of its own.
 
 ## License
 
