@@ -6,7 +6,6 @@ on:
     paths:
       - "app/**"
       - "Dockerfile"
-      - ".dockerignore"
       - "k8s/**"
       - ".github/workflows/cd.yml"
   workflow_dispatch: {}
