@@ -7,6 +7,7 @@ on:
       - "app/**"
       - "Dockerfile"
       - "k8s/**"
+      - ".dockerignore"
       - ".github/workflows/cd.yml"
   workflow_dispatch: {}
 
@@ -57,15 +58,30 @@ jobs:
             type=raw,value=latest
             type=sha,format=long,prefix=
 
-      - name: Build and push
+      - name: Build image
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ steps.vars.outputs.image }}:${{ github.sha }}
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          vuln-type: os,library
+          exit-code: 1
+
+      - name: Push image
+        env:
+          IMAGE: ${{ steps.vars.outputs.image }}
+        run: docker push --all-tags "${IMAGE}"
 
       # Bonus 2: Software Bill of Materials with Syft
       - name: Generate SBOM (Syft)
@@ -108,8 +124,10 @@ jobs:
       # Bonus: schema validation with kubeconform
       - name: Validate with kubeconform
         shell: bash
+        env:
+          KUBECONFORM_VERSION: v0.8.0
         run: |
-          curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
+          curl -sSfL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar xz kubeconform
           kustomize build k8s | ./kubeconform -strict -summary -output pretty
 
       - name: Set up Go
