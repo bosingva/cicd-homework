@@ -96,7 +96,8 @@ Runs on every push and pull request to `develop` and `main`.
 
 Runs on push to `main` when `app/`, `k8s/`, `Dockerfile`, `.dockerignore` or `cd.yml` change, or manually.
 
-1. **Build and push** the image to `ghcr.io/bosingva/cicd-homework` with tags `latest` and the git SHA. Login uses the built-in `GITHUB_TOKEN`.
+
+1. **Build, scan and push:** the image is built, scanned with Trivy (fails on fixable HIGH/CRITICAL) and only then pushed to `ghcr.io/bosingva/cicd-homework` with tags `latest` and the git SHA. Login uses the built-in `GITHUB_TOKEN`.
 2. **SBOM:** Syft generates a software bill of materials.
 3. **Set image:** `kustomize edit set image` puts the SHA tag into the runner's copy of `k8s/kustomization.yaml`.
 4. **Dry-run:** `kubectl apply --dry-run=client -k k8s/`. A temporary kind cluster provides the API server; nothing is deployed.
